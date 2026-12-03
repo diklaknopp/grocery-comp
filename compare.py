@@ -372,8 +372,12 @@ def term_hit(alt, hay):
 
 
 def load_basket():
+    path = os.path.join(HERE, "basket.txt")
+    if not os.path.exists(path):
+        log("No basket.txt — running price sync only")
+        return []
     lines = []
-    with open(os.path.join(HERE, "basket.txt"), encoding="utf-8") as fh:
+    with open(path, encoding="utf-8") as fh:
         for raw in fh:
             raw = raw.strip()
             if not raw or raw.startswith("#"):
@@ -750,10 +754,13 @@ def main():
         log(f"  could not update the phone app: {e}")
         with open(os.path.join(HERE, "errors.log"), "a", encoding="utf-8") as fh:
             fh.write(f"\n--- {datetime.datetime.now()} cloud\n{traceback.format_exc()}")
-    out = os.path.join(HERE, "report.html")
-    with open(out, "w", encoding="utf-8") as fh:
-        fh.write(build_report(basket, results))
-    log(f"\nDone. Report: {out}")
+    if basket:
+        out = os.path.join(HERE, "report.html")
+        with open(out, "w", encoding="utf-8") as fh:
+            fh.write(build_report(basket, results))
+        log(f"\nDone. Report: {out}")
+    else:
+        log("\nDone. Price sync only (no basket).")
     return 0
 
 
