@@ -247,10 +247,16 @@ async function doSearch(){
     try {
       rows = await rpc("gc_search", {p_profile: null, p_q: term}) || [];
     } catch(e) {
-      // Fallback: direct query on products by name (public)
-      const q = term.replace(/'/g, "''");
-      rows = await api(`gc_products?select=code,name,price,ppk,weighted,store_key&name=ilike.*${encodeURIComponent(q)}*&limit=20`) || [];
-      // Normalize shape a bit
+      rows = [];
+    }
+    if (!rows.length) {
+      // Fallback: direct query
+      const q = encodeURIComponent(term);
+      try {
+        rows = await api(`gc_products?select=code,name,price,ppk,weighted,store_key&or=(name.ilike.*${q}*,norm.ilike.*${q}*)&limit=30`) || [];
+      } catch(e2) {
+        rows = await api(`gc_products?select=code,name,price,ppk,weighted,store_key&name=ilike.*${q}*&limit=30`) || [];
+      }
       rows = rows.map(r => ({...r, stores: {[r.store_key]: r}}));
     }
     S.lastResults = rows;
@@ -337,7 +343,7 @@ function renderItems(){
     const cells = ms.map((m, i) => {
       if(!m) return `<div class="p none"><span class="c">${esc(chainName(sks[i]))}</span>—</div>`;
       const best = min !== null && Math.abs(m.cost - min) < .005;
-      return `<div class="p${best?" best":""}">${m.promo?'<span class="sticker">מבצע</span>':""}<span class="c">${esc(chainName(sks[i]))}</span><b>${money(m.cost)}</b></div>`;
+      return `<div class="p${best?" best":""}">${m.promo?'<span class="sticker">מבצע</span>':""}<span class="c">${esc(chainName(sks[i]))}</span><br><b>${money(m.cost)}</b></div>`;
     }).join("");
     return `<div class="item">
       <div class="row1">
@@ -359,7 +365,7 @@ function renderItems(){
   const win = full.length ? full.reduce((a,b) => a.sum <= b.sum ? a : b) : null;
   $("tt").textContent = need.length ? `סה"כ (${need.length} מוצרים)` : "סה\"כ";
   $("tg").innerHTML = t.map(x =>
-    `<div class="t${win && x.sk===win.sk?" win":""}"><span class="c">${esc(chainName(x.sk))}</span><b>${money(x.sum)}</b>${x.n<need.length?`<small>חסרים ${need.length-x.n}</small>`:""}</div>`
+    `<div class="t${win && x.sk===win.sk?" win":""}"><span class="c">${esc(chainName(x.sk))}</span><br><b>${money(x.sum)}</b>${x.n<need.length?`<small>חסרים ${need.length-x.n}</small>`:""}</div>`
   ).join("");
 }
 
